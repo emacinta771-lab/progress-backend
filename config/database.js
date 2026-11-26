@@ -139,10 +139,17 @@ pool.connect((err, client, release) => {
           client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_plain VARCHAR(255)`),
           client.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS user_id INTEGER`),
           client.query(`ALTER TABLE students ADD COLUMN IF NOT EXISTS parent_email VARCHAR(255)`),
-          client.query(`ALTER TABLE teachers ADD COLUMN IF NOT EXISTS user_id INTEGER`),
-          client.query(`ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_standard INTEGER`),
-          client.query(`ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_class VARCHAR(50)`),
-          client.query(`ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_academic_year VARCHAR(50)`),
+          // Guard teachers columns — only run if table exists
+          client.query(`
+            DO $$ BEGIN
+              IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='teachers') THEN
+                EXECUTE 'ALTER TABLE teachers ADD COLUMN IF NOT EXISTS user_id INTEGER';
+                EXECUTE 'ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_standard INTEGER';
+                EXECUTE 'ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_class VARCHAR(50)';
+                EXECUTE 'ALTER TABLE teachers ADD COLUMN IF NOT EXISTS assigned_academic_year VARCHAR(50)';
+              END IF;
+            END $$
+          `),
           client.query(`ALTER TABLE attendance ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Present'`),
           client.query(`ALTER TABLE attendance ADD COLUMN IF NOT EXISTS check_in_time TIME`),
           client.query(`ALTER TABLE attendance ADD COLUMN IF NOT EXISTS check_out_time TIME`),
