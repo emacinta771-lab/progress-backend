@@ -341,7 +341,9 @@ class Student {
   // RECORD PAYMENT
   // ==========================================
   static async recordPayment(studentId, paymentData) {
-    const { amount, method, receipt_number, payment_period, notes } = paymentData;
+    const { amount, method, payment_method, receipt_number, payment_period, notes } = paymentData;
+    const finalMethod = method || payment_method || 'Cash';} = paymentData;
+    const finalMethod = method || payment_method || 'Cash';
     
     if (!amount || amount <= 0) {
       throw new Error('Invalid payment amount');
@@ -369,8 +371,8 @@ class Student {
 
       await client.query(
         `INSERT INTO payments (student_id, amount, payment_method, receipt_number, payment_period, notes)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [student.rows[0].id, amount, method || 'Cash', finalReceiptNumber, payment_period || 'General', notes || null]
+        [student.rows[0].id, amount, finalMethod, finalReceiptNumber, payment_period || 'General', notes || null]
+        [student.rows[0].id, amount, finalMethod, finalReceiptNumber, payment_period || 'General', notes || null]
       );
 
       const updatedStudent = await client.query(
