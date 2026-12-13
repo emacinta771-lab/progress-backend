@@ -8,17 +8,17 @@ const pool = require('../config/database');
 // ==========================================
 router.get('/', async (req, res) => {
   try {
-    console.log('📋 Fetching all students...');
+    console.log('???? Fetching all students...');
     const students = await Student.findAll();
-    console.log(`✅ Found ${students.length} students`);
+    console.log(`??? Found ${students.length} students`);
     res.json({ 
       success: true,
       count: students.length,
       students 
     });
   } catch (error) {
-    console.error('❌ Error fetching students:', error);
-    console.error('❌ Error details:', error.stack);
+    console.error('??? Error fetching students:', error);
+    console.error('??? Error details:', error.stack);
     res.status(500).json({ 
       success: false, 
       error: error.message,
@@ -32,7 +32,7 @@ router.get('/', async (req, res) => {
 // ==========================================
 router.get('/code/:studentCode', async (req, res) => {
   try {
-    console.log(`🔍 Fetching student by code: ${req.params.studentCode}`);
+    console.log(`???? Fetching student by code: ${req.params.studentCode}`);
     
     const result = await pool.query(
       `SELECT student_id, student_code, first_name, last_name, 
@@ -63,7 +63,7 @@ router.get('/code/:studentCode', async (req, res) => {
       student: result.rows[0] 
     });
   } catch (error) {
-    console.error('❌ Error fetching student by code:', error);
+    console.error('??? Error fetching student by code:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -76,7 +76,7 @@ router.get('/code/:studentCode', async (req, res) => {
 // ==========================================
 router.get('/user/:userId', async (req, res) => {
   try {
-    console.log(`👤 Fetching student for user: ${req.params.userId}`);
+    console.log(`???? Fetching student for user: ${req.params.userId}`);
     
     const result = await pool.query(
       `SELECT s.*, u.username, u.email as user_email, u.role
@@ -98,7 +98,7 @@ router.get('/user/:userId', async (req, res) => {
       student: result.rows[0] 
     });
   } catch (error) {
-    console.error('❌ Error fetching student by user:', error);
+    console.error('??? Error fetching student by user:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -111,7 +111,7 @@ router.get('/user/:userId', async (req, res) => {
 // ==========================================
 router.get('/stats/overview', async (req, res) => {
   try {
-    console.log('📊 Fetching statistics...');
+    console.log('???? Fetching statistics...');
     
     const result = await pool.query(`
       SELECT 
@@ -189,7 +189,7 @@ router.get('/stats/overview', async (req, res) => {
     `);
     
     const stats = result.rows[0];
-    console.log('✅ Stats fetched:', stats);
+    console.log('??? Stats fetched:', stats);
     
     res.json({ 
       success: true, 
@@ -225,8 +225,8 @@ router.get('/stats/overview', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('❌ Error fetching stats:', error);
-    console.error('❌ Error details:', error.stack);
+    console.error('??? Error fetching stats:', error);
+    console.error('??? Error details:', error.stack);
     res.status(500).json({ 
       success: false, 
       error: error.message,
@@ -240,7 +240,7 @@ router.get('/stats/overview', async (req, res) => {
 // ==========================================
 router.get('/outstanding-fees', async (req, res) => {
   try {
-    console.log('💰 Fetching students with outstanding fees...');
+    console.log('???? Fetching students with outstanding fees...');
     
     const result = await pool.query(`
       SELECT 
@@ -259,7 +259,7 @@ router.get('/outstanding-fees', async (req, res) => {
       students: result.rows
     });
   } catch (error) {
-    console.error('❌ Error fetching outstanding fees:', error);
+    console.error('??? Error fetching outstanding fees:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -272,7 +272,7 @@ router.get('/outstanding-fees', async (req, res) => {
 // ==========================================
 router.get('/payments/all', async (req, res) => {
   try {
-    console.log('📋 Fetching all payments...');
+    console.log('???? Fetching all payments...');
     const limit = parseInt(req.query.limit) || 50;
     const offset = parseInt(req.query.offset) || 0;
     
@@ -302,8 +302,8 @@ router.get('/payments/all', async (req, res) => {
       payments: result.rows
     });
   } catch (error) {
-    console.error('❌ Error fetching payments:', error);
-    console.error('❌ Error details:', error.stack);
+    console.error('??? Error fetching payments:', error);
+    console.error('??? Error details:', error.stack);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -316,7 +316,7 @@ router.get('/payments/all', async (req, res) => {
 // ==========================================
 router.get('/payments/summary', async (req, res) => {
   try {
-    console.log('📊 Fetching payment summary...');
+    console.log('???? Fetching payment summary...');
     
     const result = await pool.query(`
       SELECT 
@@ -336,7 +336,7 @@ router.get('/payments/summary', async (req, res) => {
       summary: result.rows
     });
   } catch (error) {
-    console.error('❌ Error fetching payment summary:', error);
+    console.error('??? Error fetching payment summary:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -349,7 +349,7 @@ router.get('/payments/summary', async (req, res) => {
 // ==========================================
 router.get('/:studentId/payments', async (req, res) => {
   try {
-    console.log(`📋 Fetching payment history for ${req.params.studentId}`);
+    console.log(`???? Fetching payment history for ${req.params.studentId}`);
     
     const result = await pool.query(`
       SELECT 
@@ -373,7 +373,7 @@ router.get('/:studentId/payments', async (req, res) => {
       payments: result.rows
     });
   } catch (error) {
-    console.error('❌ Error fetching payment history:', error);
+    console.error('??? Error fetching payment history:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -386,7 +386,7 @@ router.get('/:studentId/payments', async (req, res) => {
 // ==========================================
 router.get('/standard/:standard', async (req, res) => {
   try {
-    console.log(`📋 Fetching students in standard ${req.params.standard}`);
+    console.log(`???? Fetching students in standard ${req.params.standard}`);
     
     const result = await pool.query(
       `SELECT * FROM students 
@@ -401,7 +401,7 @@ router.get('/standard/:standard', async (req, res) => {
       students: result.rows
     });
   } catch (error) {
-    console.error('❌ Error fetching students by standard:', error);
+    console.error('??? Error fetching students by standard:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -414,7 +414,7 @@ router.get('/standard/:standard', async (req, res) => {
 // ==========================================
 router.get('/search/:query', async (req, res) => {
   try {
-    console.log(`🔍 Searching for: ${req.params.query}`);
+    console.log(`???? Searching for: ${req.params.query}`);
     const students = await Student.search(req.params.query);
     res.json({ 
       success: true, 
@@ -422,7 +422,7 @@ router.get('/search/:query', async (req, res) => {
       students 
     });
   } catch (error) {
-    console.error('❌ Error searching students:', error);
+    console.error('??? Error searching students:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -432,6 +432,64 @@ router.get('/search/:query', async (req, res) => {
 
 // ==========================================
 // GET STUDENT BY ID
+// ==========================================
+// ==========================================
+router.get('/without-accounts', async (req, res) => {
+  try {
+    console.log('???? Fetching students without accounts...');
+    
+    const result = await pool.query(
+      `SELECT s.*
+       FROM students s
+       WHERE s.user_id IS NULL 
+         AND s.enrollment_status = 'Active'
+       ORDER BY s.first_name`
+    );
+    
+    res.json({ 
+      success: true, 
+      count: result.rows.length,
+      students: result.rows
+    });
+  } catch (error) {
+    console.error('??? Error fetching students without accounts:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message 
+    });
+  }
+});
+
+// ==========================================
+// ==========================================
+router.get('/recent', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 5;
+    
+    const result = await pool.query(
+      `SELECT id, student_id, student_code, first_name, last_name, 
+              current_standard, parent_name, outstanding_balance, 
+              enrollment_status, user_id, created_at
+       FROM students 
+       ORDER BY created_at DESC 
+       LIMIT $1`,
+      [limit]
+    );
+    
+    res.json({ 
+      success: true, 
+      count: result.rows.length,
+      students: result.rows
+    });
+  } catch (error) {
+    console.error('??? Error fetching recent students:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message 
+    });
+  }
+});
+
 // ==========================================
 router.get('/:studentId', async (req, res) => {
   try {
@@ -444,7 +502,7 @@ router.get('/:studentId', async (req, res) => {
     }
     res.json({ success: true, student });
   } catch (error) {
-    console.error('❌ Error fetching student:', error);
+    console.error('??? Error fetching student:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -457,11 +515,11 @@ router.get('/:studentId', async (req, res) => {
 // ==========================================
 router.post('/', async (req, res) => {
   try {
-    console.log('📝 Creating student...');
-    console.log('📝 Data:', req.body);
+    console.log('???? Creating student...');
+    console.log('???? Data:', req.body);
     
     const student = await Student.create(req.body);
-    console.log('✅ Student created:', student);
+    console.log('??? Student created:', student);
     
     res.status(201).json({ 
       success: true, 
@@ -469,8 +527,8 @@ router.post('/', async (req, res) => {
       student 
     });
   } catch (error) {
-    console.error('❌ Error creating student:', error);
-    console.error('❌ Error details:', error.stack);
+    console.error('??? Error creating student:', error);
+    console.error('??? Error details:', error.stack);
     res.status(400).json({ 
       success: false, 
       error: error.message 
@@ -492,7 +550,7 @@ router.get('/:studentId/fees', async (req, res) => {
     }
     res.json({ success: true, feeStatus });
   } catch (error) {
-    console.error('❌ Error fetching fee status:', error);
+    console.error('??? Error fetching fee status:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -505,8 +563,8 @@ router.get('/:studentId/fees', async (req, res) => {
 // ==========================================
 router.post('/:studentId/payments', async (req, res) => {
   try {
-    console.log(`💰 Recording payment for ${req.params.studentId}`);
-    console.log('💰 Payment data:', req.body);
+    console.log(`???? Recording payment for ${req.params.studentId}`);
+    console.log('???? Payment data:', req.body);
     
     const student = await Student.recordPayment(req.params.studentId, req.body);
     res.json({ 
@@ -516,7 +574,7 @@ router.post('/:studentId/payments', async (req, res) => {
       receipt: req.body.receipt_number || `RCP-${Date.now()}`
     });
   } catch (error) {
-    console.error('❌ Error recording payment:', error);
+    console.error('??? Error recording payment:', error);
     res.status(400).json({ 
       success: false, 
       error: error.message 
@@ -529,7 +587,7 @@ router.post('/:studentId/payments', async (req, res) => {
 // ==========================================
 router.put('/:studentId/fees', async (req, res) => {
   try {
-    console.log(`💰 Updating fees for student ${req.params.studentId}`);
+    console.log(`???? Updating fees for student ${req.params.studentId}`);
     
     const { total_fees, amount_paid, outstanding_balance, fee_payment_plan, scholarship_type, financial_hold, notes } = req.body;
     
@@ -561,7 +619,7 @@ router.put('/:studentId/fees', async (req, res) => {
       student: result.rows[0]
     });
   } catch (error) {
-    console.error('❌ Error updating fees:', error);
+    console.error('??? Error updating fees:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -574,8 +632,8 @@ router.put('/:studentId/fees', async (req, res) => {
 // ==========================================
 router.put('/:studentId', async (req, res) => {
   try {
-    console.log(`✏️ Updating student ${req.params.studentId}`);
-    console.log('✏️ Update data:', req.body);
+    console.log(`?????? Updating student ${req.params.studentId}`);
+    console.log('?????? Update data:', req.body);
     
     const student = await Student.update(req.params.studentId, req.body);
     if (!student) {
@@ -590,7 +648,7 @@ router.put('/:studentId', async (req, res) => {
       student 
     });
   } catch (error) {
-    console.error('❌ Error updating student:', error);
+    console.error('??? Error updating student:', error);
     res.status(400).json({ 
       success: false, 
       error: error.message 
@@ -603,7 +661,7 @@ router.put('/:studentId', async (req, res) => {
 // ==========================================
 router.delete('/:studentId', async (req, res) => {
   try {
-    console.log(`🗑️ Deleting student ${req.params.studentId}`);
+    console.log(`??????? Deleting student ${req.params.studentId}`);
     
     const student = await Student.delete(req.params.studentId);
     if (!student) {
@@ -617,7 +675,7 @@ router.delete('/:studentId', async (req, res) => {
       message: `Student ${req.params.studentId} deleted successfully` 
     });
   } catch (error) {
-    console.error('❌ Error deleting student:', error);
+    console.error('??? Error deleting student:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -627,101 +685,6 @@ router.delete('/:studentId', async (req, res) => {
 
 // ==========================================
 // GET STUDENTS WITHOUT ACCOUNTS
-// ==========================================
-router.get('/without-accounts', async (req, res) => {
-  try {
-    console.log('👤 Fetching students without accounts...');
-    
-    const result = await pool.query(
-      `SELECT s.*
-       FROM students s
-       WHERE s.user_id IS NULL 
-         AND s.enrollment_status = 'Active'
-       ORDER BY s.first_name`
-    );
-    
-    res.json({ 
-      success: true, 
-      count: result.rows.length,
-      students: result.rows
-    });
-  } catch (error) {
-    console.error('❌ Error fetching students without accounts:', error);
-    res.status(500).json({ 
-      success: false, 
-      error: error.message 
-    });
-  }
-});
-
-// ==========================================
-// GET STUDENT BY STUDENT CODE (for parent/student view)
-// ==========================================
-router.get('/code/:studentCode', async (req, res) => {
-  try {
-    console.log(`🔍 Fetching student by code: ${req.params.studentCode}`);
-    
-    const result = await pool.query(
-      `SELECT student_id, student_code, first_name, last_name, 
-              current_standard, current_class, parent_name, parent_phone,
-              total_fees, amount_paid, outstanding_balance, user_id
-       FROM students 
-       WHERE student_code = $1 AND enrollment_status = 'Active'`,
-      [req.params.studentCode]
-    );
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Student not found or inactive' 
-      });
-    }
-    
-    res.json({ 
-      success: true, 
-      student: result.rows[0] 
-    });
-  } catch (error) {
-    console.error('❌ Error fetching student by code:', error);
-    res.status(500).json({ 
-      success: false, 
-      error: error.message 
-    });
-  }
-});
-
-// ==========================================
-// GET RECENT STUDENTS
-// ==========================================
-router.get('/recent', async (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 5;
-    
-    const result = await pool.query(
-      `SELECT id, student_id, student_code, first_name, last_name, 
-              current_standard, parent_name, outstanding_balance, 
-              enrollment_status, user_id, created_at
-       FROM students 
-       ORDER BY created_at DESC 
-       LIMIT $1`,
-      [limit]
-    );
-    
-    res.json({ 
-      success: true, 
-      count: result.rows.length,
-      students: result.rows
-    });
-  } catch (error) {
-    console.error('❌ Error fetching recent students:', error);
-    res.status(500).json({ 
-      success: false, 
-      error: error.message 
-    });
-  }
-});
-
-// ==========================================
 // GET STUDENT BULK UPDATE STATUS
 // ==========================================
 router.post('/bulk-status', async (req, res) => {
@@ -749,12 +712,13 @@ router.post('/bulk-status', async (req, res) => {
       students: result.rows
     });
   } catch (error) {
-    console.error('❌ Error updating bulk status:', error);
+    console.error('??? Error updating bulk status:', error);
     res.status(500).json({
       success: false,
       error: error.message
     });
   }
 });
+
 
 module.exports = router;
