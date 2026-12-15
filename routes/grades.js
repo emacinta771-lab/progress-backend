@@ -1,11 +1,10 @@
 const express = require('express');
-const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken } = require('../middleware/auth');
+const { verifyToken } = require('../middleware/auth');
 
 // Protect all grade routes
-router.use(authenticateToken);
+router.use(verifyToken);
 
 // ==========================================
 // GET ALL GRADES
@@ -27,9 +26,9 @@ router.get('/', async (req, res) => {
 
 // ==========================================
 // GET GRADES BY STUDENT
-      `SELECT * FROM grades 
-       WHERE student_id IN (SELECT id FROM students WHERE student_id = $1)
-       ORDER BY academic_year DESC, term DESC NULLS LAST`,
+// ==========================================
+router.get('/student/:studentId', async (req, res) => {
+  try {
     const { studentId } = req.params;
     const result = await pool.query(
       `SELECT * FROM grades 
