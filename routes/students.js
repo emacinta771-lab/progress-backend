@@ -625,29 +625,6 @@ router.put('/:studentId/fees', async (req, res) => {
     res.status(500).json({ 
       success: false, 
       error: error.message 
-module.exports = router;, parent_name, parent_phone,
-              total_fees, amount_paid, outstanding_balance, user_id
-       FROM students 
-       WHERE student_code = $1 AND enrollment_status = 'Active'`,
-      [req.params.studentCode]
-    );
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Student not found or inactive' 
-      });
-    }
-    
-    res.json({ 
-      success: true, 
-      student: result.rows[0] 
-    });
-  } catch (error) {
-    console.error('❌ Error fetching student by code:', error);
-    res.status(500).json({ 
-      success: false, 
-      error: error.message 
     });
   }
 });
