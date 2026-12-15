@@ -4,6 +4,7 @@ const pool = require('../config/database');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
+const { parseTermNumber, recordTermPayment } = require('../utils/termFinances');
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -321,16 +322,19 @@ router.post('/', async (req, res) => {
       student_id, amount, payment_method, receipt_number, 
       payment_period, status, notes 
     } = req.body;
-    
-    if (!student_id || !amount) {
+
+    const paymentAmount = Number.parseFloat(amount);
+    if (!student_id || !Number.isFinite(paymentAmount) || paymentAmount <= 0) {
       return res.status(400).json({ 
         success: false, 
-        error: 'Student ID and amount are required' 
+        error: 'Student ID and a positive payment amount are required'
       });
     }
     
     const student = await pool.query(
-      'SELECT id, total_fees, amount_paid, outstanding_balance FROM students WHERE student_id = $1',
+      `SELECT id, total_fees, amount_paid, outstanding_balance,
+              COALESCE(NULLIF(BTRIM(academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year
+       FROM students WHERE student_id = $1`,
       [student_id]
     );
     
@@ -339,7 +343,6 @@ router.post('/', async (req, res) => {
     }
     
     const studentData = student.rows[0];
-    const paymentAmount = parseFloat(amount);
     const newAmountPaid = parseFloat(studentData.amount_paid || 0) + paymentAmount;
     const newBalance = parseFloat(studentData.total_fees || 0) - newAmountPaid;
     const finalReceiptNumber = receipt_number || `RCP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -384,6 +387,17 @@ router.post('/', async (req, res) => {
       
       const paymentResult = await client.query(insertQuery, params);
       
+      const term = parseTermNumber(payment_period);
+      if (term) {
+        await recordTermPayment(client, {
+          studentId: studentData.id,
+          academicYear: studentData.academic_year,
+          term,
+          totalFees: Math.max(Number(studentData.total_fees) || 0, 0),
+          amount: paymentAmount
+        });
+      }
+
       await client.query(`
         UPDATE students 
         SET amount_paid = $1, outstanding_balance = $2, updated_at = NOW()

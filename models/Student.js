@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { parseTermNumber, recordTermPayment } = require('../utils/termFinances');
 
 class Student {
   // ==========================================
@@ -353,7 +354,9 @@ class Student {
       await client.query('BEGIN');
 
       const student = await client.query(
-        'SELECT id, amount_paid, total_fees, outstanding_balance FROM students WHERE student_id = $1',
+        `SELECT id, amount_paid, total_fees, outstanding_balance,
+                COALESCE(NULLIF(BTRIM(academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year
+         FROM students WHERE student_id = $1`,
         [studentId]
       );
 
@@ -373,6 +376,17 @@ class Student {
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [student.rows[0].id, amount, finalMethod, finalReceiptNumber, payment_period || 'General', notes || null]
       );
+
+      const term = parseTermNumber(payment_period);
+      if (term) {
+        await recordTermPayment(client, {
+          studentId: student.rows[0].id,
+          academicYear: student.rows[0].academic_year,
+          term,
+          totalFees: Math.max(currentTotalFees, 0),
+          amount: parseFloat(amount)
+        });
+      }
 
       const updatedStudent = await client.query(
         `UPDATE students 

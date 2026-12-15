@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const Student = require('../models/Student');
 const pool = require('../config/database');
+const { verifyToken, checkRole } = require('../middleware/auth');
+const { parseTermNumber } = require('../utils/termFinances');
+
+const accountantAccess = [verifyToken, checkRole('admin', 'accountant')];
 
 // ==========================================
 // GET ALL STUDENTS
@@ -657,6 +661,147 @@ router.get('/recent', async (req, res) => {
       success: false, 
       error: error.message 
     });
+  }
+});
+
+// ==========================================
+// TERM FINANCES
+// ==========================================
+router.get('/term-finances/:term', ...accountantAccess, async (req, res) => {
+  const term = parseTermNumber(req.params.term);
+  if (!term) {
+    return res.status(400).json({ success: false, error: 'A term from 1 to 3 is required' });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         s.id, s.student_id, s.student_code, s.first_name, s.last_name,
+         s.current_standard, s.current_class, s.parent_name, s.enrollment_status,
+         COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year,
+         COALESCE(tf.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0)) AS total_fees,
+         COALESCE(tf.amount_paid, 0) AS amount_paid,
+         COALESCE(tf.outstanding_balance, GREATEST(COALESCE(s.total_fees, 0), 0)) AS outstanding_balance,
+         (tf.id IS NOT NULL) AS term_initialized
+       FROM students s
+       LEFT JOIN student_term_finances tf
+         ON tf.student_id = s.id
+        AND tf.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+        AND tf.term = $1
+       ORDER BY s.last_name, s.first_name`,
+      [term]
+    );
+    const initializedStudents = result.rows.filter((student) => student.term_initialized).length;
+
+    res.json({
+      success: true,
+      term,
+      students: result.rows,
+      initialized_students: initializedStudents,
+      total_students: result.rows.length,
+      is_initialized: initializedStudents === result.rows.length
+    });
+  } catch (error) {
+    console.error('Error fetching term finances:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+router.post('/term-finances/initialize', ...accountantAccess, async (req, res) => {
+  const term = parseTermNumber(req.body.term);
+  if (!term) {
+    return res.status(400).json({ success: false, error: 'A term from 1 to 3 is required' });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO student_term_finances
+         (student_id, academic_year, term, total_fees, amount_paid, outstanding_balance)
+       SELECT
+         s.id,
+         COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')),
+         $1,
+         GREATEST(COALESCE(s.total_fees, 0), 0),
+         0,
+         GREATEST(COALESCE(s.total_fees, 0), 0)
+       FROM students s
+       ON CONFLICT (student_id, academic_year, term) DO NOTHING
+       RETURNING id`,
+      [term]
+    );
+    res.json({
+      success: true,
+      term,
+      initialized_count: result.rowCount
+    });
+  } catch (error) {
+    console.error('Error initializing term finances:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+router.put('/:studentId/term-fees', ...accountantAccess, async (req, res) => {
+  const term = parseTermNumber(req.body.term);
+  const totalFees = Number(req.body.total_fees);
+
+  if (!term || !Number.isFinite(totalFees) || totalFees < 0) {
+    return res.status(400).json({
+      success: false,
+      error: 'A term from 1 to 3 and a non-negative total_fees amount are required'
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const student = await client.query(
+      `SELECT id, COALESCE(NULLIF(BTRIM(academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year
+       FROM students
+       WHERE student_id = $1`,
+      [req.params.studentId]
+    );
+    if (!student.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, error: 'Student not found' });
+    }
+
+    const { id, academic_year: academicYear } = student.rows[0];
+    const result = await client.query(
+      `INSERT INTO student_term_finances
+         (student_id, academic_year, term, total_fees, amount_paid, outstanding_balance)
+       VALUES ($1, $2, $3, $4, 0, $4)
+       ON CONFLICT (student_id, academic_year, term)
+       DO UPDATE SET
+         total_fees = EXCLUDED.total_fees,
+         outstanding_balance = GREATEST(EXCLUDED.total_fees - student_term_finances.amount_paid, 0),
+         updated_at = NOW()
+       RETURNING *`,
+      [id, academicYear, term, totalFees]
+    );
+    await client.query(
+      `UPDATE students
+       SET fee_payment_plan = COALESCE($1, fee_payment_plan),
+           scholarship_type = COALESCE($2, scholarship_type),
+           financial_hold = COALESCE($3, financial_hold),
+           notes = COALESCE($4, notes),
+           updated_at = NOW()
+       WHERE id = $5`,
+      [
+        req.body.fee_payment_plan ?? null,
+        req.body.scholarship_type ?? null,
+        req.body.financial_hold ?? null,
+        req.body.notes ?? null,
+        id
+      ]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, finance: result.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error updating term fees:', error);
+    res.status(500).json({ success: false, error: error.message });
+  } finally {
+    client.release();
   }
 });
 
