@@ -222,7 +222,10 @@ if (credentialsRoutes) {
 if (teacherRoutes) app.use('/api/teachers', teacherRoutes);
 if (attendanceRoutes) app.use('/api/attendance', attendanceRoutes);
 if (gradeRoutes) app.use('/api/grades', gradeRoutes);
-if (feeRoutes) app.use('/api/fees', feeRoutes);
+if (feeRoutes) {
+  app.use('/api/fee-structure', feeRoutes);
+  app.use('/api/fees', feeRoutes);
+}
 if (reportRoutes) app.use('/api/reports', reportRoutes);
 if (dashboardRoutes) app.use('/api/dashboard', dashboardRoutes);
 if (notificationRoutes) app.use('/api/notifications', notificationRoutes);
