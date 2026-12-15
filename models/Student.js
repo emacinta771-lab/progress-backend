@@ -22,7 +22,7 @@ class Student {
       `);
       return result.rows;
     } catch (error) {
-      console.error('??? Error in findAll:', error);
+      console.error('❌ Error in findAll:', error);
       throw error;
     }
   }
@@ -67,7 +67,7 @@ class Student {
       `, [String(studentId)]);
       return result.rows[0];
     } catch (error) {
-      console.error('??? Error in findById:', error);
+      console.error('❌ Error in findById:', error);
       throw error;
     }
   }
@@ -85,7 +85,7 @@ class Student {
       );
       return result.rows;
     } catch (error) {
-      console.error('??? Error in findByStandard:', error);
+      console.error('❌ Error in findByStandard:', error);
       throw error;
     }
   }
@@ -94,7 +94,7 @@ class Student {
   // CREATE STUDENT - WITH student_code
   // ==========================================
   static async create(studentData) {
-    console.log('???? Creating student with data:', studentData);
+    console.log('📝 Creating student with data:', studentData);
     
     try {
       const {
@@ -109,7 +109,7 @@ class Student {
         emergency_contact_relationship, total_fees, amount_paid,
         outstanding_balance, fee_payment_plan, scholarship_type,
         financial_hold, has_uniform, has_textbooks, meals_program, notes,
-        // ?????? new fields ??????
+        // ── new fields ──
         lin_code, age, location, religious_denomination,
         orphan_status, special_needs, special_needs_description,
         ecd_attendance, submission_date
@@ -210,11 +210,11 @@ class Student {
         ]
       );
       
-      console.log('??? Student created successfully:', result.rows[0]);
+      console.log('✅ Student created successfully:', result.rows[0]);
       return result.rows[0];
       
     } catch (error) {
-      console.error('??? Error in create:', error.message);
+      console.error('❌ Error in create:', error.message);
       throw error;
     }
   }
@@ -224,7 +224,7 @@ class Student {
   // ==========================================
   static async getStatistics() {
     try {
-      console.log('???? Fetching statistics from database...');
+      console.log('📊 Fetching statistics from database...');
       
       const result = await pool.query(`
         SELECT 
@@ -246,7 +246,7 @@ class Student {
       `);
       
       const stats = result.rows[0];
-      console.log('??? Statistics fetched:', stats);
+      console.log('✅ Statistics fetched:', stats);
       
       return {
         total_students: parseInt(stats.total_students) || 0,
@@ -265,7 +265,7 @@ class Student {
         female_students: parseInt(stats.female_students) || 0
       };
     } catch (error) {
-      console.error('??? Error in getStatistics:', error);
+      console.error('❌ Error in getStatistics:', error);
       throw error;
     }
   }
@@ -290,7 +290,7 @@ class Student {
       );
       return result.rows;
     } catch (error) {
-      console.error('??? Error in search:', error);
+      console.error('❌ Error in search:', error);
       throw error;
     }
   }
@@ -311,7 +311,7 @@ class Student {
       );
       return result.rows[0];
     } catch (error) {
-      console.error('??? Error in getFeeStatus:', error);
+      console.error('❌ Error in getFeeStatus:', error);
       throw error;
     }
   }
@@ -332,7 +332,7 @@ class Student {
       );
       return result.rows;
     } catch (error) {
-      console.error('??? Error in getStudentsWithOutstandingFees:', error);
+      console.error('❌ Error in getStudentsWithOutstandingFees:', error);
       throw error;
     }
   }
@@ -370,7 +370,7 @@ class Student {
 
       await client.query(
         `INSERT INTO payments (student_id, amount, payment_method, receipt_number, payment_period, notes)
-        [student.rows[0].id, amount, finalMethod, finalReceiptNumber, payment_period || 'General', notes || null]
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [student.rows[0].id, amount, finalMethod, finalReceiptNumber, payment_period || 'General', notes || null]
       );
 
@@ -383,12 +383,12 @@ class Student {
       );
 
       await client.query('COMMIT');
-      console.log(`???? Payment recorded: ${amount} for student ${studentId}`);
+      console.log(`💰 Payment recorded: ${amount} for student ${studentId}`);
       return updatedStudent.rows[0];
       
     } catch (error) {
       await client.query('ROLLBACK');
-      console.error('??? Error in recordPayment:', error);
+      console.error('❌ Error in recordPayment:', error);
       throw error;
     } finally {
       client.release();
@@ -457,7 +457,7 @@ class Student {
       return result.rows[0];
       
     } catch (error) {
-      console.error('??? Error in update:', error);
+      console.error('❌ Error in update:', error);
       throw error;
     }
   }
@@ -516,7 +516,7 @@ class Student {
       if (await tableExists('student_credentials')) {
         await client.query('DELETE FROM student_credentials WHERE student_id = $1', [target.student_id]);
       }
-      // Unlink user account (don't delete the user ??? just detach)
+      // Unlink user account (don't delete the user — just detach)
       if (await tableExists('users')) {
         await client.query(
           `UPDATE users SET student_id = NULL, is_student = FALSE WHERE student_id = $1`,
@@ -533,7 +533,7 @@ class Student {
       return result.rows[0] || null;
     } catch (error) {
       await client.query('ROLLBACK');
-      console.error('??? Error in delete:', error);
+      console.error('❌ Error in delete:', error);
       throw error;
     } finally {
       client.release();
@@ -557,7 +557,7 @@ class Student {
       );
       return result.rows;
     } catch (error) {
-      console.error('??? Error in getPaymentHistory:', error);
+      console.error('❌ Error in getPaymentHistory:', error);
       throw error;
     }
   }
@@ -580,7 +580,7 @@ class Student {
       );
       return result.rows;
     } catch (error) {
-      console.error('??? Error in getAllPayments:', error);
+      console.error('❌ Error in getAllPayments:', error);
       throw error;
     }
   }
@@ -603,7 +603,7 @@ class Student {
       `, [studentId]);
       return result.rows[0];
     } catch (error) {
-      console.error('??? Error in getAttendanceSummary:', error);
+      console.error('❌ Error in getAttendanceSummary:', error);
       throw error;
     }
   }
