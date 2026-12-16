@@ -178,6 +178,95 @@ router.get('/:id/students', verifyToken, checkRole('admin', 'teacher'), async (r
 });
 
 // ==========================================
+// LINK AN EXISTING TEACHER LOGIN
+// ==========================================
+router.get('/linkable-accounts', verifyToken, checkRole('admin'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.username, u.email, u.first_name, u.last_name
+       FROM users u
+       WHERE u.role = 'teacher'
+         AND NOT EXISTS (
+           SELECT 1 FROM teachers t WHERE t.user_id = u.id
+         )
+       ORDER BY u.last_name, u.first_name, u.id`
+    );
+    return res.json({ success: true, accounts: result.rows });
+  } catch (error) {
+    console.error('Error fetching unlinked teacher accounts:', error);
+    return res.status(500).json({ success: false, error: 'Failed to load teacher accounts.' });
+  }
+});
+
+router.put('/:id/link-account', verifyToken, checkRole('admin'), async (req, res) => {
+  const userId = Number(req.body?.user_id);
+  const replaceExisting = req.body?.replace_existing === true;
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    return res.status(400).json({ success: false, error: 'Choose a valid teacher login account.' });
+  }
+
+  try {
+    const teacherResult = await pool.query(
+      `SELECT id, teacher_id, user_id
+       FROM teachers
+       WHERE teacher_id = $1 OR CAST(id AS TEXT) = $1`,
+      [req.params.id]
+    );
+    if (teacherResult.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Teacher profile not found.' });
+    }
+
+    const teacher = teacherResult.rows[0];
+    if (teacher.user_id && !replaceExisting) {
+      return res.status(409).json({ success: false, error: 'This teacher profile already has a linked login.' });
+    }
+    if (teacher.user_id && Number(teacher.user_id) === userId) {
+      return res.status(409).json({ success: false, error: 'This login is already linked to this teacher profile.' });
+    }
+
+    const accountResult = await pool.query(
+      `SELECT id, username, email, first_name, last_name
+       FROM users
+       WHERE id = $1 AND role = 'teacher'`,
+      [userId]
+    );
+    if (accountResult.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Teacher login account not found.' });
+    }
+
+    const linkedResult = await pool.query(
+      'SELECT id FROM teachers WHERE user_id = $1 AND id <> $2 LIMIT 1',
+      [userId, teacher.id]
+    );
+    if (linkedResult.rows.length > 0) {
+      return res.status(409).json({ success: false, error: 'This login is already linked to another teacher profile.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE teachers
+       SET user_id = $1, updated_at = NOW()
+       WHERE id = $2
+         AND (user_id IS NULL OR ($3::boolean AND user_id = $4))
+       RETURNING id, teacher_id, user_id, first_name, last_name, email`,
+      [userId, teacher.id, replaceExisting, teacher.user_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(409).json({ success: false, error: 'The teacher profile changed. Refresh and try again.' });
+    }
+
+    return res.json({
+      success: true,
+      teacher: result.rows[0],
+      account: accountResult.rows[0],
+      message: 'Teacher login linked successfully.',
+    });
+  } catch (error) {
+    console.error('Error linking teacher login:', error);
+    return res.status(500).json({ success: false, error: 'Failed to link teacher login.' });
+  }
+});
+
+// ==========================================
 // GET TEACHER BY ID
 // ==========================================
 router.get('/:id', async (req, res) => {

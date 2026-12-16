@@ -1,0 +1,163 @@
+const express = require('express');
+const pool = require('../config/database');
+const { verifyToken, checkRole } = require('../middleware/auth');
+
+const router = express.Router();
+router.use(verifyToken, checkRole('teacher'));
+
+const validateQuestion = (body) => {
+  const questionText = typeof body.question_text === 'string' ? body.question_text.trim() : '';
+  const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+  const standard = Number(body.standard);
+  const questionType = body.question_type;
+  const correctAnswer = typeof body.correct_answer === 'string' ? body.correct_answer.trim() : '';
+  const points = Number(body.points);
+
+  if (!questionText || !subject || !Number.isInteger(standard) || standard < 1 || standard > 8) {
+    return { error: 'Question, subject, and a standard from 1 to 8 are required.' };
+  }
+  if (!['multiple_choice', 'short_answer'].includes(questionType)) {
+    return { error: 'Choose a supported question type.' };
+  }
+  if (!Number.isInteger(points) || points < 1 || points > 100) {
+    return { error: 'Points must be a whole number from 1 to 100.' };
+  }
+  if (!correctAnswer) {
+    return { error: 'A correct answer is required.' };
+  }
+
+  let options = [];
+  if (questionType === 'multiple_choice') {
+    if (!Array.isArray(body.options)) {
+      return { error: 'Multiple-choice questions require answer options.' };
+    }
+    options = body.options
+      .filter((option) => typeof option === 'string')
+      .map((option) => option.trim())
+      .filter(Boolean);
+    if (options.length < 2 || options.length > 6) {
+      return { error: 'Provide between 2 and 6 answer options.' };
+    }
+    if (!options.includes(correctAnswer)) {
+      return { error: 'The correct answer must match one of the answer options.' };
+    }
+  }
+
+  return {
+    value: {
+      question_text: questionText,
+      subject,
+      standard,
+      question_type: questionType,
+      options,
+      correct_answer: correctAnswer,
+      points,
+    },
+  };
+};
+
+router.get('/', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, question_text, subject, standard, question_type, options,
+              correct_answer, points, created_at, updated_at
+       FROM question_bank
+       WHERE created_by = $1
+       ORDER BY updated_at DESC, id DESC`,
+      [req.user.id]
+    );
+    return res.json({ success: true, questions: result.rows });
+  } catch (error) {
+    console.error('Error fetching question bank:', error);
+    return res.status(500).json({ success: false, error: 'Failed to load questions.' });
+  }
+});
+
+router.post('/', async (req, res) => {
+  const validated = validateQuestion(req.body);
+  if (validated.error) {
+    return res.status(400).json({ success: false, error: validated.error });
+  }
+
+  try {
+    const question = validated.value;
+    const result = await pool.query(
+      `INSERT INTO question_bank
+         (created_by, question_text, subject, standard, question_type, options, correct_answer, points)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, question_text, subject, standard, question_type, options,
+                 correct_answer, points, created_at, updated_at`,
+      [
+        req.user.id,
+        question.question_text,
+        question.subject,
+        question.standard,
+        question.question_type,
+        JSON.stringify(question.options),
+        question.correct_answer,
+        question.points,
+      ]
+    );
+    return res.status(201).json({ success: true, question: result.rows[0] });
+  } catch (error) {
+    console.error('Error creating question:', error);
+    return res.status(500).json({ success: false, error: 'Failed to save question.' });
+  }
+});
+
+router.put('/:id', async (req, res) => {
+  const validated = validateQuestion(req.body);
+  if (validated.error) {
+    return res.status(400).json({ success: false, error: validated.error });
+  }
+
+  try {
+    const question = validated.value;
+    const result = await pool.query(
+      `UPDATE question_bank
+       SET question_text = $1, subject = $2, standard = $3, question_type = $4,
+           options = $5, correct_answer = $6, points = $7, updated_at = NOW()
+       WHERE id = $8 AND created_by = $9
+       RETURNING id, question_text, subject, standard, question_type, options,
+                 correct_answer, points, created_at, updated_at`,
+      [
+        question.question_text,
+        question.subject,
+        question.standard,
+        question.question_type,
+        JSON.stringify(question.options),
+        question.correct_answer,
+        question.points,
+        req.params.id,
+        req.user.id,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Question not found.' });
+    }
+    return res.json({ success: true, question: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating question:', error);
+    return res.status(500).json({ success: false, error: 'Failed to update question.' });
+  }
+});
+
+router.delete('/:id', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'DELETE FROM question_bank WHERE id = $1 AND created_by = $2 RETURNING id',
+      [req.params.id, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Question not found.' });
+    }
+    return res.json({ success: true, id: result.rows[0].id });
+  } catch (error) {
+    console.error('Error deleting question:', error);
+    return res.status(500).json({ success: false, error: 'Failed to delete question.' });
+  }
+});
+
+module.exports = router;
