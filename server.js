@@ -15,6 +15,7 @@ require('dotenv').config();
 const studentRoutes = require('./routes/students');
 const authRoutes = require('./routes/auth');
 const paymentRoutes = require('./routes/payments');
+const expenseRoutes = require('./routes/expenses');
 
 // New routes
 let receiptRoutes, teacherRoutes, attendanceRoutes, gradeRoutes, feeRoutes, reportRoutes, dashboardRoutes, notificationRoutes, credentialsRoutes;
@@ -201,6 +202,11 @@ app.use('/api/students', studentRoutes);
 // PAYMENT ROUTES
 // ==========================================
 app.use('/api/payments', paymentRoutes);
+
+// ==========================================
+// EXPENSE ROUTES
+// ==========================================
+app.use('/api/expenses', expenseRoutes);
 
 // ==========================================
 // RECEIPT ROUTES
