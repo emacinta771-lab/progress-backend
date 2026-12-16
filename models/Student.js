@@ -109,7 +109,7 @@ class Student {
         emergency_contact_name, emergency_contact_phone,
         emergency_contact_relationship, total_fees, amount_paid,
         outstanding_balance, fee_payment_plan, scholarship_type,
-        financial_hold, has_uniform, has_textbooks, meals_program, notes,
+        has_uniform, has_textbooks, meals_program, notes,
         // ── new fields ──
         lin_code, age, location, religious_denomination,
         orphan_status, special_needs, special_needs_description,
@@ -160,8 +160,6 @@ class Student {
       const finalOutstandingBalance   = outstanding_balance !== undefined
         ? parseFloat(outstanding_balance)
         : (parseFloat(total_fees) || 0);
-      const finalFinancialHold        = financial_hold !== undefined ? financial_hold : false;
-
       const result = await pool.query(
         `INSERT INTO students (
           student_code, student_id, first_name, last_name, middle_name,
@@ -174,7 +172,7 @@ class Student {
           emergency_contact_name, emergency_contact_phone,
           emergency_contact_relationship, total_fees, amount_paid,
           outstanding_balance, fee_payment_plan, scholarship_type,
-          financial_hold, has_uniform, has_textbooks, meals_program, notes,
+          has_uniform, has_textbooks, meals_program, notes,
           lin_code, age, location, religious_denomination,
           orphan_status, special_needs, special_needs_description,
           ecd_attendance, submission_date
@@ -183,7 +181,7 @@ class Student {
           $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
           $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,
           $31,$32,$33,$34,$35,$36,$37,$38,$39,$40,
-          $41,$42,$43,$44,$45,$46,$47,$48,$49,$50
+          $41,$42,$43,$44,$45,$46,$47,$48,$49
         ) RETURNING *`,
         [
           student_code, student_id, first_name, last_name, middle_name || null,
@@ -196,7 +194,7 @@ class Student {
           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship || null,
           parseFloat(total_fees) || 0, finalAmountPaid, finalOutstandingBalance,
           fee_payment_plan || 'Full', scholarship_type || 'None',
-          finalFinancialHold, has_uniform || false, has_textbooks || false,
+          has_uniform || false, has_textbooks || false,
           meals_program || 'None', notes || null,
           // new fields
           lin_code || null,
@@ -234,7 +232,6 @@ class Student {
           COUNT(CASE WHEN enrollment_status = 'Graduated' THEN 1 END) as graduated_students,
           COUNT(CASE WHEN enrollment_status = 'Transferred' THEN 1 END) as transferred_students,
           COUNT(CASE WHEN enrollment_status = 'Dropped Out' THEN 1 END) as dropped_out_students,
-          COUNT(CASE WHEN financial_hold = true THEN 1 END) as financial_holds,
           COALESCE(SUM(outstanding_balance), 0) as total_outstanding_balance,
           COALESCE(SUM(total_fees), 0) as total_fees_collected,
           COALESCE(SUM(amount_paid), 0) as total_amount_paid,
@@ -255,7 +252,6 @@ class Student {
         graduated_students: parseInt(stats.graduated_students) || 0,
         transferred_students: parseInt(stats.transferred_students) || 0,
         dropped_out_students: parseInt(stats.dropped_out_students) || 0,
-        financial_holds: parseInt(stats.financial_holds) || 0,
         total_outstanding_balance: parseFloat(stats.total_outstanding_balance) || 0,
         total_fees_collected: parseFloat(stats.total_fees_collected) || 0,
         total_amount_paid: parseFloat(stats.total_amount_paid) || 0,
@@ -305,7 +301,7 @@ class Student {
         `SELECT 
           student_code, student_id, first_name, last_name,
           total_fees, amount_paid, outstanding_balance,
-          financial_hold, scholarship_type, fee_payment_plan
+          scholarship_type, fee_payment_plan
          FROM students 
          WHERE student_id = $1`,
         [studentId]
@@ -325,8 +321,7 @@ class Student {
       const result = await pool.query(
         `SELECT 
           id, student_code, student_id, first_name, last_name,
-          current_standard, parent_name, outstanding_balance,
-          financial_hold
+          current_standard, parent_name, outstanding_balance
          FROM students 
          WHERE outstanding_balance > 0 
          ORDER BY outstanding_balance DESC`
@@ -423,7 +418,7 @@ class Student {
         'emergency_contact_name', 'emergency_contact_phone',
         'emergency_contact_relationship', 'fee_payment_plan',
         'scholarship_type', 'has_uniform', 'has_textbooks', 'meals_program',
-        'notes', 'performance_level', 'financial_hold',
+        'notes', 'performance_level',
         // new fields
         'lin_code', 'age', 'location', 'religious_denomination',
         'orphan_status', 'special_needs', 'special_needs_description',

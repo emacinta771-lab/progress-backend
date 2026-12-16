@@ -127,7 +127,6 @@ router.get('/stats/overview', async (req, res) => {
         COUNT(CASE WHEN enrollment_status = 'Dropped Out' THEN 1 END) as dropped_out_students,
         
         -- Financial stats
-        COUNT(CASE WHEN financial_hold = true THEN 1 END) as financial_holds,
         COALESCE(SUM(
           GREATEST(
             CASE
@@ -203,7 +202,6 @@ router.get('/stats/overview', async (req, res) => {
         graduated_students: parseInt(stats.graduated_students) || 0,
         transferred_students: parseInt(stats.transferred_students) || 0,
         dropped_out_students: parseInt(stats.dropped_out_students) || 0,
-        financial_holds: parseInt(stats.financial_holds) || 0,
         total_outstanding_balance: parseFloat(stats.total_outstanding_balance) || 0,
         total_fees_collected: parseFloat(stats.total_fees_collected) || 0,
         total_amount_paid: parseFloat(stats.total_amount_paid) || 0,
@@ -250,8 +248,7 @@ router.get('/outstanding-fees', async (req, res) => {
       SELECT 
         id, student_id, student_code, first_name, last_name,
         current_standard, current_class, parent_name, parent_phone,
-        outstanding_balance, total_fees, amount_paid,
-        financial_hold, user_id
+        outstanding_balance, total_fees, amount_paid, user_id
       FROM students 
       WHERE outstanding_balance > 0 
       ORDER BY outstanding_balance DESC
@@ -595,7 +592,7 @@ router.put('/:studentId/fees', async (req, res) => {
   try {
     console.log(`💰 Updating fees for student ${req.params.studentId}`);
     
-    const { total_fees, amount_paid, outstanding_balance, fee_payment_plan, scholarship_type, financial_hold, notes } = req.body;
+    const { total_fees, amount_paid, outstanding_balance, fee_payment_plan, scholarship_type, notes } = req.body;
     
     const result = await pool.query(
       `UPDATE students 
@@ -604,12 +601,11 @@ router.put('/:studentId/fees', async (req, res) => {
            outstanding_balance = COALESCE($3, outstanding_balance),
            fee_payment_plan = COALESCE($4, fee_payment_plan),
            scholarship_type = COALESCE($5, scholarship_type),
-           financial_hold = COALESCE($6, financial_hold),
-           notes = COALESCE($7, notes),
+           notes = COALESCE($6, notes),
            updated_at = NOW()
-       WHERE student_id = $8
+       WHERE student_id = $7
        RETURNING *`,
-      [total_fees, amount_paid, outstanding_balance, fee_payment_plan, scholarship_type, financial_hold, notes, req.params.studentId]
+      [total_fees, amount_paid, outstanding_balance, fee_payment_plan, scholarship_type, notes, req.params.studentId]
     );
     
     if (result.rows.length === 0) {
@@ -782,14 +778,12 @@ router.put('/:studentId/term-fees', ...accountantAccess, async (req, res) => {
       `UPDATE students
        SET fee_payment_plan = COALESCE($1, fee_payment_plan),
            scholarship_type = COALESCE($2, scholarship_type),
-           financial_hold = COALESCE($3, financial_hold),
-           notes = COALESCE($4, notes),
+           notes = COALESCE($3, notes),
            updated_at = NOW()
-       WHERE id = $5`,
+       WHERE id = $4`,
       [
         req.body.fee_payment_plan ?? null,
         req.body.scholarship_type ?? null,
-        req.body.financial_hold ?? null,
         req.body.notes ?? null,
         id
       ]
