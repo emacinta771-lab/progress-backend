@@ -3,7 +3,7 @@ const pool = require('../config/database');
 const { verifyToken, checkRole } = require('../middleware/auth');
 
 const router = express.Router();
-router.use(verifyToken, checkRole('teacher'));
+router.use(verifyToken);
 
 const validateQuestion = (body) => {
   const questionText = typeof body.question_text === 'string' ? body.question_text.trim() : '';
@@ -53,14 +53,21 @@ const validateQuestion = (body) => {
 };
 
 router.get('/', async (req, res) => {
+  if (!['admin', 'teacher'].includes(req.user.role)) {
+    return res.status(403).json({ success: false, error: 'You do not have permission to access the question bank.' });
+  }
+
   try {
+    const ownerFilter = req.user.role === 'admin'
+      ? 'is_shared = TRUE'
+      : '(created_by = $1 OR is_shared = TRUE)';
     const result = await pool.query(
       `SELECT id, question_text, subject, standard, question_type, options,
-              correct_answer, points, created_at, updated_at
+              correct_answer, points, is_shared, created_at, updated_at
        FROM question_bank
-       WHERE created_by = $1
+       WHERE ${ownerFilter}
        ORDER BY updated_at DESC, id DESC`,
-      [req.user.id]
+      req.user.role === 'admin' ? [] : [req.user.id]
     );
     return res.json({ success: true, questions: result.rows });
   } catch (error) {
@@ -69,7 +76,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/import', async (req, res) => {
+router.post('/import', checkRole('admin'), async (req, res) => {
   if (!Array.isArray(req.body?.questions) || req.body.questions.length === 0 || req.body.questions.length > 100) {
     return res.status(400).json({ success: false, error: 'Import between 1 and 100 questions at a time.' });
   }
@@ -94,10 +101,10 @@ router.post('/import', async (req, res) => {
     for (const question of questions) {
       const result = await client.query(
         `INSERT INTO question_bank
-           (created_by, question_text, subject, standard, question_type, options, correct_answer, points)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (created_by, question_text, subject, standard, question_type, options, correct_answer, points, is_shared)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)
          RETURNING id, question_text, subject, standard, question_type, options,
-                   correct_answer, points, created_at, updated_at`,
+                   correct_answer, points, is_shared, created_at, updated_at`,
         [
           req.user.id,
           question.question_text,
@@ -130,7 +137,7 @@ router.post('/import', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', checkRole('teacher'), async (req, res) => {
   const validated = validateQuestion(req.body);
   if (validated.error) {
     return res.status(400).json({ success: false, error: validated.error });
@@ -162,7 +169,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', checkRole('admin', 'teacher'), async (req, res) => {
   const validated = validateQuestion(req.body);
   if (validated.error) {
     return res.status(400).json({ success: false, error: validated.error });
@@ -174,9 +181,10 @@ router.put('/:id', async (req, res) => {
       `UPDATE question_bank
        SET question_text = $1, subject = $2, standard = $3, question_type = $4,
            options = $5, correct_answer = $6, points = $7, updated_at = NOW()
-       WHERE id = $8 AND created_by = $9
+       WHERE id = $8
+         AND ((created_by = $9 AND is_shared = FALSE) OR ($10 = 'admin' AND is_shared = TRUE))
        RETURNING id, question_text, subject, standard, question_type, options,
-                 correct_answer, points, created_at, updated_at`,
+                 correct_answer, points, is_shared, created_at, updated_at`,
       [
         question.question_text,
         question.subject,
@@ -187,6 +195,7 @@ router.put('/:id', async (req, res) => {
         question.points,
         req.params.id,
         req.user.id,
+        req.user.role,
       ]
     );
 
@@ -200,11 +209,14 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', checkRole('admin', 'teacher'), async (req, res) => {
   try {
     const result = await pool.query(
-      'DELETE FROM question_bank WHERE id = $1 AND created_by = $2 RETURNING id',
-      [req.params.id, req.user.id]
+      `DELETE FROM question_bank
+       WHERE id = $1
+         AND ((created_by = $2 AND is_shared = FALSE) OR ($3 = 'admin' AND is_shared = TRUE))
+       RETURNING id`,
+      [req.params.id, req.user.id, req.user.role]
     );
 
     if (result.rows.length === 0) {

@@ -100,7 +100,7 @@ router.post('/', async (req, res) => {
       `SELECT id, question_text, subject, standard, question_type, options,
               correct_answer, points
        FROM question_bank
-       WHERE created_by = $1 AND id = ANY($2::BIGINT[])`,
+       WHERE (created_by = $1 OR is_shared = TRUE) AND id = ANY($2::BIGINT[])`,
       [req.user.id, exam.question_ids]
     );
     if (questionsResult.rows.length !== exam.question_ids.length) {
