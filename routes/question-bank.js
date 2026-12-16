@@ -13,8 +13,8 @@ const validateQuestion = (body) => {
   const correctAnswer = typeof body.correct_answer === 'string' ? body.correct_answer.trim() : '';
   const points = Number(body.points);
 
-  if (!questionText || !subject || !Number.isInteger(standard) || standard < 1 || standard > 8) {
-    return { error: 'Question, subject, and a standard from 1 to 8 are required.' };
+  if (!questionText || questionText.length > 5000 || !subject || !Number.isInteger(standard) || standard < 1 || standard > 8) {
+    return { error: 'Question text (up to 5,000 characters), subject, and a standard from 1 to 8 are required.' };
   }
   if (!['multiple_choice', 'short_answer'].includes(questionType)) {
     return { error: 'Choose a supported question type.' };
@@ -22,10 +22,6 @@ const validateQuestion = (body) => {
   if (!Number.isInteger(points) || points < 1 || points > 100) {
     return { error: 'Points must be a whole number from 1 to 100.' };
   }
-  if (!correctAnswer) {
-    return { error: 'A correct answer is required.' };
-  }
-
   let options = [];
   if (questionType === 'multiple_choice') {
     if (!Array.isArray(body.options)) {
@@ -38,7 +34,7 @@ const validateQuestion = (body) => {
     if (options.length < 2 || options.length > 6) {
       return { error: 'Provide between 2 and 6 answer options.' };
     }
-    if (!options.includes(correctAnswer)) {
+    if (correctAnswer && !options.includes(correctAnswer)) {
       return { error: 'The correct answer must match one of the answer options.' };
     }
   }
@@ -70,6 +66,67 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Error fetching question bank:', error);
     return res.status(500).json({ success: false, error: 'Failed to load questions.' });
+  }
+});
+
+router.post('/import', async (req, res) => {
+  if (!Array.isArray(req.body?.questions) || req.body.questions.length === 0 || req.body.questions.length > 100) {
+    return res.status(400).json({ success: false, error: 'Import between 1 and 100 questions at a time.' });
+  }
+
+  const questions = [];
+  for (const question of req.body.questions) {
+    const validated = validateQuestion(question);
+    if (validated.error) {
+      return res.status(400).json({ success: false, error: validated.error });
+    }
+    questions.push(validated.value);
+  }
+
+  let client;
+  let transactionStarted = false;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+    const createdQuestions = [];
+
+    for (const question of questions) {
+      const result = await client.query(
+        `INSERT INTO question_bank
+           (created_by, question_text, subject, standard, question_type, options, correct_answer, points)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING id, question_text, subject, standard, question_type, options,
+                   correct_answer, points, created_at, updated_at`,
+        [
+          req.user.id,
+          question.question_text,
+          question.subject,
+          question.standard,
+          question.question_type,
+          JSON.stringify(question.options),
+          question.correct_answer,
+          question.points,
+        ]
+      );
+      createdQuestions.push(result.rows[0]);
+    }
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+    return res.status(201).json({ success: true, questions: createdQuestions });
+  } catch (error) {
+    if (client && transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Error rolling back question import:', rollbackError);
+      }
+    }
+    console.error('Error importing questions:', error);
+    return res.status(500).json({ success: false, error: 'Failed to import questions.' });
+  } finally {
+    if (client) client.release();
   }
 });
 
