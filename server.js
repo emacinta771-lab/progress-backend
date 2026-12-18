@@ -109,8 +109,11 @@ const allowedOrigins = [
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (e.g., mobile apps, curl, Postman)
+    // Allow requests with no origin (mobile apps, curl, Postman, file://)
     if (!origin) return callback(null, true);
+    // Allow any localhost port in development
+    if (/^http:\/\/localhost(:\d+)?$/.test(origin)) return callback(null, true);
+    if (/^http:\/\/127\.0\.0\.1(:\d+)?$/.test(origin)) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
