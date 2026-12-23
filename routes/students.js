@@ -677,7 +677,11 @@ router.get('/term-finances/:term', ...accountantAccess, async (req, res) => {
          COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year,
          COALESCE(tf.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0)) AS total_fees,
          COALESCE(tf.amount_paid, 0) AS amount_paid,
-         COALESCE(tf.outstanding_balance, GREATEST(COALESCE(s.total_fees, 0), 0)) AS outstanding_balance,
+         GREATEST(
+           COALESCE(tf.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0))
+           - COALESCE(tf.amount_paid, 0),
+           0
+         ) AS outstanding_balance,
          (tf.id IS NOT NULL) AS term_initialized
        FROM students s
        LEFT JOIN student_term_finances tf

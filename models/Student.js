@@ -300,7 +300,8 @@ class Student {
       const result = await pool.query(
         `SELECT 
           student_code, student_id, first_name, last_name,
-          total_fees, amount_paid, outstanding_balance,
+          total_fees, amount_paid,
+          GREATEST(COALESCE(total_fees, 0) - COALESCE(amount_paid, 0), 0) AS outstanding_balance,
           scholarship_type, fee_payment_plan
          FROM students 
          WHERE student_id = $1`,
@@ -362,7 +363,7 @@ class Student {
       const currentAmountPaid = parseFloat(student.rows[0].amount_paid) || 0;
       const currentTotalFees = parseFloat(student.rows[0].total_fees) || 0;
       const newAmountPaid = currentAmountPaid + parseFloat(amount);
-      const newBalance = currentTotalFees - newAmountPaid;
+      const newBalance = Math.max(currentTotalFees - newAmountPaid, 0);
 
       const finalReceiptNumber = receipt_number || `RCP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
