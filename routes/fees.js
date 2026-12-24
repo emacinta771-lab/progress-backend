@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { verifyToken, checkRole } = require('../middleware/auth');
-const { normalizeFeeStructure, syncStudentsForFeeStructure } = require('../utils/feeStructures');
+const { normalizeFeeStructure, syncStudentsForFeeStructure, syncAllFeeStructures } = require('../utils/feeStructures');
 
 router.use(verifyToken, checkRole('admin', 'accountant'));
 
 router.get('/', async (req, res) => {
   try {
+    await syncAllFeeStructures(pool);
     const result = await pool.query(
       `SELECT id, standard, term, academic_year, tuition_fee, development_fee,
               activity_fee, uniform_fee, textbook_fee, other_fees, total_fees,
@@ -19,6 +20,22 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Error fetching fee structures:', error);
     res.status(500).json({ success: false, error: 'Unable to load fee structures' });
+  }
+});
+
+router.post('/sync', async (req, res) => {
+  try {
+    await syncAllFeeStructures(pool);
+    res.json({
+      success: true,
+      message: 'Fee structures synchronized for all matching learners'
+    });
+  } catch (error) {
+    console.error('Error synchronizing fee structures:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Unable to synchronize fee structures'
+    });
   }
 });
 

@@ -109,4 +109,71 @@ const syncStudentsForFeeStructure = async (db, structure) => {
   );
 };
 
-module.exports = { normalizeFeeStructure, syncStudentsForFeeStructure };
+const syncAllFeeStructures = async (db) => {
+  const structures = await db.query(
+    `SELECT standard, term, academic_year, total_fees
+     FROM fee_structures
+     WHERE is_active = TRUE`
+  );
+
+  for (const structure of structures.rows) {
+    await syncStudentsForFeeStructure(db, structure);
+  }
+
+  await db.query(
+    `INSERT INTO student_term_finances
+       (student_id, academic_year, term, total_fees, amount_paid, outstanding_balance)
+     SELECT s.id,
+            COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')),
+            fs.term_number,
+            fs.total_fees,
+            0,
+            fs.total_fees
+     FROM students s
+     JOIN (
+       SELECT standard, academic_year,
+              CASE term WHEN 'Term 1' THEN 1 WHEN 'Term 2' THEN 2 WHEN 'Term 3' THEN 3 END AS term_number,
+              total_fees
+       FROM fee_structures
+       WHERE is_active = TRUE
+     ) fs
+       ON fs.standard = s.current_standard
+      AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+     ON CONFLICT (student_id, academic_year, term)
+     DO UPDATE SET
+       total_fees = EXCLUDED.total_fees,
+       outstanding_balance = GREATEST(EXCLUDED.total_fees - student_term_finances.amount_paid, 0),
+       updated_at = NOW()`
+  );
+
+  await db.query(
+    `UPDATE students s
+     SET total_fees = COALESCE((
+           SELECT SUM(stf.total_fees)
+           FROM student_term_finances stf
+           WHERE stf.student_id = s.id
+             AND stf.academic_year =
+               COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+         ), 0),
+         outstanding_balance = GREATEST(
+           COALESCE((
+             SELECT SUM(stf.total_fees - stf.amount_paid)
+             FROM student_term_finances stf
+             WHERE stf.student_id = s.id
+               AND stf.academic_year =
+                 COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+           ), 0),
+           0
+         ),
+         updated_at = NOW()
+     WHERE EXISTS (
+       SELECT 1 FROM fee_structures fs
+       WHERE fs.standard = s.current_standard
+         AND fs.academic_year =
+           COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+         AND fs.is_active = TRUE
+     )`
+  );
+};
+
+module.exports = { normalizeFeeStructure, syncStudentsForFeeStructure, syncAllFeeStructures };

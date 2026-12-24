@@ -330,12 +330,36 @@ class Student {
     try {
       const result = await pool.query(
         `SELECT 
-          student_code, student_id, first_name, last_name,
-          total_fees, amount_paid,
-          GREATEST(COALESCE(total_fees, 0) - COALESCE(amount_paid, 0), 0) AS outstanding_balance,
-          scholarship_type, fee_payment_plan
-         FROM students 
-         WHERE student_id = $1`,
+          s.student_code, s.student_id, s.first_name, s.last_name,
+          s.amount_paid,
+          GREATEST(
+            COALESCE(
+              (
+                SELECT SUM(fs.total_fees)
+                FROM fee_structures fs
+                WHERE fs.standard = s.current_standard
+                  AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+                  AND fs.is_active = TRUE
+              ),
+              s.total_fees,
+              0
+            ) - COALESCE(s.amount_paid, 0),
+            0
+          ) AS outstanding_balance,
+          COALESCE(
+            (
+              SELECT SUM(fs.total_fees)
+              FROM fee_structures fs
+              WHERE fs.standard = s.current_standard
+                AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+                AND fs.is_active = TRUE
+            ),
+            s.total_fees,
+            0
+          ) AS total_fees,
+          s.scholarship_type, s.fee_payment_plan
+         FROM students s
+         WHERE s.student_id = $1`,
         [studentId]
       );
       return result.rows[0];
