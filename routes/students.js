@@ -675,10 +675,10 @@ router.get('/term-finances/:term', ...accountantAccess, async (req, res) => {
          s.id, s.student_id, s.student_code, s.first_name, s.last_name,
          s.current_standard, s.current_class, s.parent_name, s.enrollment_status,
          COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')) AS academic_year,
-         COALESCE(tf.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0)) AS total_fees,
+         COALESCE(tf.total_fees, fs.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0)) AS total_fees,
          COALESCE(tf.amount_paid, 0) AS amount_paid,
          GREATEST(
-           COALESCE(tf.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0))
+           COALESCE(tf.total_fees, fs.total_fees, GREATEST(COALESCE(s.total_fees, 0), 0))
            - COALESCE(tf.amount_paid, 0),
            0
          ) AS outstanding_balance,
@@ -688,8 +688,13 @@ router.get('/term-finances/:term', ...accountantAccess, async (req, res) => {
          ON tf.student_id = s.id
         AND tf.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
         AND tf.term = $1
+       LEFT JOIN fee_structures fs
+         ON fs.standard = s.current_standard
+        AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+        AND fs.term = $2
+        AND fs.is_active = TRUE
        ORDER BY s.last_name, s.first_name`,
-      [term]
+      [term, `Term ${term}`]
     );
     const initializedStudents = result.rows.filter((student) => student.term_initialized).length;
 
@@ -721,13 +726,18 @@ router.post('/term-finances/initialize', ...accountantAccess, async (req, res) =
          s.id,
          COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')),
          $1,
-         GREATEST(COALESCE(s.total_fees, 0), 0),
+         GREATEST(COALESCE(fs.total_fees, s.total_fees, 0), 0),
          0,
-         GREATEST(COALESCE(s.total_fees, 0), 0)
+         GREATEST(COALESCE(fs.total_fees, s.total_fees, 0), 0)
        FROM students s
+       LEFT JOIN fee_structures fs
+         ON fs.standard = s.current_standard
+        AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+        AND fs.term = $2
+        AND fs.is_active = TRUE
        ON CONFLICT (student_id, academic_year, term) DO NOTHING
        RETURNING id`,
-      [term]
+      [term, `Term ${term}`]
     );
     res.json({
       success: true,

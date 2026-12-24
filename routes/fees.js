@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { verifyToken, checkRole } = require('../middleware/auth');
-const { normalizeFeeStructure } = require('../utils/feeStructures');
+const { normalizeFeeStructure, syncStudentsForFeeStructure } = require('../utils/feeStructures');
 
 router.use(verifyToken, checkRole('admin', 'accountant'));
 
@@ -63,6 +63,7 @@ router.post('/', async (req, res) => {
       [standard, term, academic_year, tuition_fee, development_fee, activity_fee,
         uniform_fee, textbook_fee, other_fees, total_fees]
     );
+    await syncStudentsForFeeStructure(pool, result.rows[0]);
     res.status(201).json({ success: true, fee_structure: result.rows[0] });
   } catch (error) {
     console.error('Error creating fee structure:', error);
@@ -100,6 +101,7 @@ router.put('/:id', async (req, res) => {
     if (result.rowCount === 0) {
       return res.status(404).json({ success: false, error: 'Fee structure not found' });
     }
+    await syncStudentsForFeeStructure(pool, result.rows[0]);
     res.json({ success: true, fee_structure: result.rows[0] });
   } catch (error) {
     console.error('Error updating fee structure:', error);
@@ -117,12 +119,23 @@ router.delete('/:id', async (req, res) => {
   }
 
   try {
+    const existing = await pool.query(
+      `SELECT standard, term, academic_year
+       FROM fee_structures WHERE id = $1`,
+      [id]
+    );
     const result = await pool.query(
       'DELETE FROM fee_structures WHERE id = $1 RETURNING id',
       [id]
     );
     if (result.rowCount === 0) {
       return res.status(404).json({ success: false, error: 'Fee structure not found' });
+    }
+    if (existing.rows[0]) {
+      await syncStudentsForFeeStructure(pool, {
+        ...existing.rows[0],
+        total_fees: 0
+      });
     }
     res.json({ success: true, message: 'Fee structure deleted successfully' });
   } catch (error) {

@@ -157,9 +157,24 @@ class Student {
       const finalPreviousGradePromoted= previous_grade_promoted !== undefined ? previous_grade_promoted : true;
       const finalPerformanceLevel     = performance_level || 'Satisfactory';
       const finalAmountPaid           = parseFloat(amount_paid) || 0;
+      const feeStructures = await pool.query(
+        `SELECT term, total_fees
+         FROM fee_structures
+         WHERE standard = $1
+           AND academic_year = $2
+           AND is_active = TRUE`,
+        [parseInt(current_standard), academic_year]
+      );
+      const inheritedTotalFees = feeStructures.rows.reduce(
+        (sum, fee) => sum + (parseFloat(fee.total_fees) || 0),
+        0
+      );
+      const finalTotalFees = inheritedTotalFees > 0
+        ? inheritedTotalFees
+        : (parseFloat(total_fees) || 0);
       const finalOutstandingBalance   = outstanding_balance !== undefined
         ? parseFloat(outstanding_balance)
-        : (parseFloat(total_fees) || 0);
+        : Math.max(finalTotalFees - finalAmountPaid, 0);
       const result = await pool.query(
         `INSERT INTO students (
           student_code, student_id, first_name, last_name, middle_name,
@@ -192,7 +207,7 @@ class Student {
           finalEnrollmentStatus, finalPreviousGradePromoted, finalPerformanceLevel,
           blood_type || null, allergies || null, medical_conditions || null,
           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship || null,
-          parseFloat(total_fees) || 0, finalAmountPaid, finalOutstandingBalance,
+          finalTotalFees, finalAmountPaid, finalOutstandingBalance,
           fee_payment_plan || 'Full', scholarship_type || 'None',
           has_uniform || false, has_textbooks || false,
           meals_program || 'None', notes || null,
@@ -210,6 +225,22 @@ class Student {
       );
       
       console.log('✅ Student created successfully:', result.rows[0]);
+      for (const fee of feeStructures.rows) {
+        const termMatch = /([1-3])/.exec(String(fee.term || ''));
+        if (!termMatch) continue;
+        await pool.query(
+          `INSERT INTO student_term_finances
+             (student_id, academic_year, term, total_fees, amount_paid, outstanding_balance)
+           VALUES ($1, $2, $3, $4, $5, GREATEST($4 - $5, 0))
+           ON CONFLICT (student_id, academic_year, term)
+           DO UPDATE SET
+             total_fees = EXCLUDED.total_fees,
+             outstanding_balance = GREATEST(EXCLUDED.total_fees - student_term_finances.amount_paid, 0),
+             updated_at = NOW()`,
+          [result.rows[0].id, academic_year, Number(termMatch[1]),
+            parseFloat(fee.total_fees) || 0, finalAmountPaid]
+        );
+      }
       return result.rows[0];
       
     } catch (error) {
