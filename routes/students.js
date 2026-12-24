@@ -830,6 +830,30 @@ router.put('/:studentId/term-fees', ...accountantAccess, async (req, res) => {
         id
       ]
     );
+    await client.query(
+      `UPDATE students s
+       SET total_fees = COALESCE((
+             SELECT SUM(stf.total_fees)
+             FROM student_term_finances stf
+             WHERE stf.student_id = s.id
+               AND stf.academic_year = $1
+           ), 0),
+           amount_paid = COALESCE((
+             SELECT SUM(stf.amount_paid)
+             FROM student_term_finances stf
+             WHERE stf.student_id = s.id
+               AND stf.academic_year = $1
+           ), 0),
+           outstanding_balance = GREATEST(COALESCE((
+             SELECT SUM(stf.total_fees - stf.amount_paid)
+             FROM student_term_finances stf
+             WHERE stf.student_id = s.id
+               AND stf.academic_year = $1
+           ), 0), 0),
+           updated_at = NOW()
+       WHERE s.id = $2`,
+      [academicYear, id]
+    );
     await client.query('COMMIT');
     res.json({ success: true, finance: result.rows[0] });
   } catch (error) {
