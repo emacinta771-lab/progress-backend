@@ -670,6 +670,30 @@ router.get('/term-finances/:term', ...accountantAccess, async (req, res) => {
   }
 
   try {
+    await pool.query(
+      `INSERT INTO student_term_finances
+         (student_id, academic_year, term, total_fees, amount_paid, outstanding_balance)
+       SELECT
+         s.id,
+         COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY')),
+         $1,
+         GREATEST(COALESCE(fs.total_fees, 0), 0),
+         0,
+         GREATEST(COALESCE(fs.total_fees, 0), 0)
+       FROM students s
+       JOIN fee_structures fs
+         ON fs.standard = s.current_standard
+        AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
+        AND fs.term = $2
+        AND fs.is_active = TRUE
+       ON CONFLICT (student_id, academic_year, term)
+       DO UPDATE SET
+         total_fees = EXCLUDED.total_fees,
+         outstanding_balance = GREATEST(EXCLUDED.total_fees - student_term_finances.amount_paid, 0),
+         updated_at = NOW()`,
+      [term, `Term ${term}`]
+    );
+
     const result = await pool.query(
       `SELECT
          s.id, s.student_id, s.student_code, s.first_name, s.last_name,
@@ -735,7 +759,11 @@ router.post('/term-finances/initialize', ...accountantAccess, async (req, res) =
         AND fs.academic_year = COALESCE(NULLIF(BTRIM(s.academic_year), ''), TO_CHAR(CURRENT_DATE, 'YYYY'))
         AND fs.term = $2
         AND fs.is_active = TRUE
-       ON CONFLICT (student_id, academic_year, term) DO NOTHING
+       ON CONFLICT (student_id, academic_year, term)
+       DO UPDATE SET
+         total_fees = EXCLUDED.total_fees,
+         outstanding_balance = GREATEST(EXCLUDED.total_fees - student_term_finances.amount_paid, 0),
+         updated_at = NOW()
        RETURNING id`,
       [term, `Term ${term}`]
     );
